@@ -1,38 +1,84 @@
 <?php
-include '../config.php';
-
 header('Content-Type: application/json');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: POST');
+header('Access-Control-Allow-Headers: Content-Type');
 
-$uploadDir = 'uploads/images/';
-if (!is_dir($uploadDir)) {
-    mkdir($uploadDir, 0755, true);
-}
+// เพิ่ม error logging
+error_reporting(E_ALL);
+ini_set('display_errors', 1);
 
-if (empty($_FILES['file'])) {
-    echo json_encode(['error' => 'No file uploaded']);
-    exit;
-}
+try {
+    // ตรวจสอบว่ามีไฟล์ส่งมาหรือไม่
+    if (!isset($_FILES['file'])) {
+        throw new Exception('ไม่พบไฟล์');
+    }
 
-$file = $_FILES['file'];
-$allowedTypes = ['image/jpeg', 'image/png'];
-$maxSize = 2 * 1024 * 1024; // 2MB
+    $file = $_FILES['file'];
 
-if (!in_array($file['type'], $allowedTypes)) {
-    echo json_encode(['error' => 'รองรับเฉพาะ JPG/PNG เท่านั้น']);
-    exit;
-}
+    // ตรวจสอบข้อผิดพลาด
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        throw new Exception('เกิดข้อผิดพลาดในการอัปโหลด: ' . $file['error']);
+    }
 
-if ($file['size'] > $maxSize) {
-    echo json_encode(['error' => 'ขนาดไฟล์ต้องไม่เกิน 2MB']);
-    exit;
-}
+    // ตรวจสอบชนิดไฟล์
+    $allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mimeType = finfo_file($finfo, $file['tmp_name']);
+    finfo_close($finfo);
 
-$ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
-$newName = uniqid('img_') . '.' . $ext;
+    if (!in_array($mimeType, $allowedTypes)) {
+        throw new Exception('รองรับเฉพาะไฟล์ภาพ JPG, PNG, GIF, WebP');
+    }
 
-if (move_uploaded_file($file['tmp_name'], $uploadDir . $newName)) {
-    // ส่ง path relative ที่เว็บเบราว์เซอร์เข้าถึงได้
-    echo json_encode(['location' => $uploadDir . $newName]);
-} else {
-    echo json_encode(['error' => 'ไม่สามารถอัปโหลดไฟล์ได้']);
+    // ตรวจสอบขนาดไฟล์ (ไม่เกิน 5MB)
+    $maxSize = 5 * 1024 * 1024; // 5MB
+    if ($file['size'] > $maxSize) {
+        throw new Exception('ขนาดไฟล์ต้องไม่เกิน 5MB');
+    }
+
+    // สร้างชื่อไฟล์ใหม่
+    $ext = pathinfo($file['name'], PATHINFO_EXTENSION);
+    if (empty($ext)) {
+        // ถ้าไม่มี extension ให้ดูจาก mime type
+        switch ($mimeType) {
+            case 'image/jpeg':
+                $ext = 'jpg';
+                break;
+            case 'image/png':
+                $ext = 'png';
+                break;
+            case 'image/gif':
+                $ext = 'gif';
+                break;
+            case 'image/webp':
+                $ext = 'webp';
+                break;
+            default:
+                $ext = 'jpg';
+        }
+    }
+
+    $newName = 'tinymce_' . uniqid() . '.' . $ext;
+
+    // สร้างโฟลเดอร์ถ้ายังไม่มี
+    $uploadDir = '../uploads/tinymce/';
+    if (!is_dir($uploadDir)) {
+        if (!mkdir($uploadDir, 0755, true)) {
+            throw new Exception('ไม่สามารถสร้างโฟลเดอร์ได้');
+        }
+    }
+
+    $uploadPath = $uploadDir . $newName;
+
+    // ย้ายไฟล์ไปยังโฟลเดอร์
+    if (move_uploaded_file($file['tmp_name'], $uploadPath)) {
+        // ส่งกลับ URL ของไฟล์ (ปรับ path ให้ถูกต้อง)
+        $fileUrl = 'uploads/tinymce/' . $newName;
+        echo json_encode(['location' => $fileUrl]);
+    } else {
+        throw new Exception('ไม่สามารถย้ายไฟล์ได้');
+    }
+} catch (Exception $e) {
+    echo json_encode(['error' => $e->getMessage()]);
 }

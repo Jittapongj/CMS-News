@@ -1,22 +1,31 @@
 <?php
+// เริ่ม session เฉพาะเมื่อยังไม่ได้เริ่ม
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+// การตั้งค่าฐานข้อมูล
 $host = 'localhost';
 $db   = 'toonnew';
 $user = 'root';
-$pass = '';
+$pass = 'rootroot';
 $charset = 'utf8mb4';
 
 $dsn = "mysql:host=$host;dbname=$db;charset=$charset";
 $options = [
     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    PDO::ATTR_EMULATE_PREPARES => false,
 ];
 
 try {
     $pdo = new PDO($dsn, $user, $pass, $options);
 } catch (PDOException $e) {
-    die("DB Connection failed: " . $e->getMessage());
+    error_log("Database connection failed: " . $e->getMessage());
+    die("เกิดข้อผิดพลาดในการเชื่อมต่อฐานข้อมูล");
 }
 
+// ฟังก์ชันแปลงวันที่เป็นภาษาไทย
 function formatThaiDate($datetime)
 {
     $months = [
@@ -40,5 +49,5 @@ function formatThaiDate($datetime)
     $year = (int)$dt->format('Y') + 543;
     $time = $dt->format('H:i');
 
-    return "{$day} {$month} {$year} เวลา {$time} น.";
+    return "{$day} {$month} {$year} {$time} น.";
 }

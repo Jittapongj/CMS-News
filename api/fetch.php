@@ -9,6 +9,7 @@ $category = $_GET['category'] ?? '';
 $status = $_GET['status'] ?? '';
 $keyword = $_GET['keyword'] ?? '';
 $source = $_GET['source'] ?? '';
+$viewsOrder = $_GET['views_order'] ?? ''; // เพิ่มการกรองยอดวิว
 $usePagination = isset($_GET['page']) && isset($_GET['limit']);
 $page  = $usePagination ? (int)$_GET['page'] : 1;
 $limit = $usePagination ? (int)$_GET['limit'] : 10;
@@ -43,8 +44,19 @@ $countSql = "SELECT COUNT(*) FROM news WHERE 1=1";
 $countSql .= str_replace("SELECT * FROM news WHERE 1=1", "", $sql);
 $countParams = $params;
 
-// เพิ่มคำสั่งจัดเรียง และ limit สำหรับข้อมูลหลัก
-$sql .= " ORDER BY pin DESC, created_at DESC";
+// เพิ่มคำสั่งจัดเรียง
+$orderBy = " ORDER BY pin DESC";
+
+// เพิ่มการเรียงตามยอดวิว
+if ($viewsOrder === 'most') {
+    $orderBy .= ", views DESC, created_at DESC";
+} elseif ($viewsOrder === 'least') {
+    $orderBy .= ", views ASC, created_at DESC";
+} else {
+    $orderBy .= ", created_at DESC";
+}
+
+$sql .= $orderBy;
 
 // เพิ่ม pagination ถ้ามีการส่ง limit/page มา
 if ($usePagination && $limit > 0) {
@@ -64,6 +76,27 @@ if ($usePagination) {
     $total = (int)$countStmt->fetchColumn();
 }
 
+// ฟังก์ชันตัดข้อความสำหรับการแสดงผล
+function truncateContent($content, $maxLength = 150)
+{
+    // ลบ HTML tags เพื่อนับความยาวข้อความ
+    $plainText = strip_tags($content);
+
+    if (strlen($plainText) <= $maxLength) {
+        return $content;
+    }
+
+    // ตัดข้อความแต่รักษา HTML structure
+    $truncated = substr($plainText, 0, $maxLength);
+    $lastSpace = strrpos($truncated, ' ');
+
+    if ($lastSpace !== false) {
+        $truncated = substr($truncated, 0, $lastSpace);
+    }
+
+    return $truncated . '...';
+}
+
 // เช็คภาพ และแปลงวันที่
 foreach ($newsList as &$news) {
     $imagePath = $news['image'];
@@ -76,6 +109,12 @@ foreach ($newsList as &$news) {
     // แปลงวันที่ให้เป็นไทย
     $news['created_at_th'] = formatThaiDate($news['created_at']);
     $news['pin'] = (int)$news['pin'];
+    $news['views'] = (int)$news['views']; // แปลงยอดวิวเป็น integer
+
+    // เพิ่มข้อมูลสำหรับการแสดงผล
+    $news['content_full'] = $news['content']; // เก็บเนื้อหาเต็ม
+    $news['content_preview'] = truncateContent($news['content'], 150); // เนื้อหาสำหรับ preview
+    $news['content_plain'] = strip_tags($news['content']); // ข้อความล้วนไม่มี HTML
 }
 unset($news);
 
