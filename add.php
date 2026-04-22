@@ -1,4 +1,10 @@
-<?php include 'config.php'; ?>
+<?php
+include 'config.php';
+include 'auth.php';
+
+// ตรวจสอบสิทธิ์ - เฉพาะ admin เท่านั้น
+requireAdmin();
+?>
 <!DOCTYPE html>
 <html lang="th">
 
@@ -8,7 +14,7 @@
     <link rel="stylesheet" href="assets/scss/style.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <!-- TinyMCE -->
-    <script src="https://cdn.tiny.cloud/1/zxfixuuzxq6zym9k9v7qedt0qoakt4lkukku2yvgkciuvjlx/tinymce/6/tinymce.min.js" referrerpolicy="origin"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tinymce/6.8.3/tinymce.min.js" referrerpolicy="origin"></script>
 </head>
 
 <body>
